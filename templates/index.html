@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AeroLeaf AI - Plant Leaf Disease Detection</title>
+    <!-- Google Fonts: Plus Jakarta Sans for premium modern look -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons for clean UI visual cues -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Link to custom stylesheets -->
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Floating Glass Header -->
+        <header class="app-header">
+            <div class="header-logo">
+                <i class="fa-solid fa-leaf logo-icon"></i>
+                <span class="logo-text">AeroLeaf <span class="accent-text">AI</span></span>
+            </div>
+            <div class="header-status">
+                <span id="model-badge" class="badge badge-fallback">
+                    <i class="fa-solid fa-triangle-exclamation"></i> Fallback Analyzer Active
+                </span>
+            </div>
+        </header>
+
+        <!-- Main Dashboard Grid -->
+        <main class="dashboard-grid">
+            
+            <!-- Left Side: Interactive Upload & Training Controls -->
+            <section class="panel-left">
+                <!-- Dropzone Card -->
+                <div class="card glass-card upload-card">
+                    <h2 class="card-title"><i class="fa-solid fa-circle-arrow-up"></i> Analyze Plant Foliage</h2>
+                    <p class="card-subtitle">Upload a close-up image of a crop leaf to inspect for pathogenetic symptoms.</p>
+                    
+                    <div id="dropzone" class="dropzone-container">
+                        <input type="file" id="file-input" accept="image/*" style="display: none;">
+                        <div class="dropzone-content" id="dropzone-prompt">
+                            <div class="upload-icon-wrapper">
+                                <i class="fa-solid fa-cloud-arrow-up cloud-icon"></i>
+                            </div>
+                            <h3>Drag & drop leaf image here</h3>
+                            <p>or <span class="browse-link">browse files</span></p>
+                            <span class="file-limits">Supports JPG, JPEG, PNG, WEBP (Max 16MB)</span>
+                        </div>
+                        <div class="dropzone-preview" id="dropzone-preview" style="display: none;">
+                            <img id="image-preview" src="#" alt="Leaf Preview">
+                            <div id="scanning-laser" class="laser-line" style="display: none;"></div>
+                            <button id="cancel-upload" class="btn btn-icon-close" title="Clear image">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="upload-actions">
+                        <button id="btn-analyze" class="btn btn-primary btn-block" disabled>
+                            <i class="fa-solid fa-microscope"></i> Run Disease Diagnostics
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Training & Model Management Panel -->
+                <div class="card glass-card training-card">
+                    <h2 class="card-title"><i class="fa-solid fa-gear animate-spin-slow"></i> AI Training Lab</h2>
+                    <p class="card-subtitle">Train the custom CNN model on the 15-class leaf disease dataset.</p>
+                    
+                    <div class="training-status-box" id="training-status-container">
+                        <div class="status-indicator">
+                            <span class="status-dot dot-idle" id="training-status-dot"></span>
+                            <span id="training-status-text" class="status-label">Idle</span>
+                        </div>
+                        <p id="training-message" class="status-desc">No model trained. Using BGR/HSV color histogram analysis fallback.</p>
+                        
+                        <!-- Mini progress bar -->
+                        <div class="progress-bar-wrapper" id="training-progress-wrapper" style="display: none;">
+                            <div class="progress-bar-fill" id="training-progress-fill" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="training-actions">
+                        <button id="btn-train" class="btn btn-secondary btn-block">
+                            <i class="fa-solid fa-graduation-cap"></i> Train CNN Model Now
+                        </button>
+                    </div>
+
+                    <!-- Hidden plot container that opens in modal -->
+                    <div id="plot-preview-container" class="plot-preview-link" style="display: none;">
+                        <button id="btn-view-metrics" class="btn btn-tertiary btn-sm">
+                            <i class="fa-solid fa-chart-line"></i> View Model Training Metrics
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Side: Diagnostics Results Sheet -->
+            <section class="panel-right">
+                <div id="results-placeholder" class="card glass-card results-empty-card">
+                    <div class="empty-state-icon">
+                        <i class="fa-solid fa-stethoscope pulse-slow"></i>
+                    </div>
+                    <h3>Diagnostic Report Pending</h3>
+                    <p>Provide a leaf photograph in the analysis console on the left to activate digital plant pathology heuristics.</p>
+                </div>
+
+                <div id="results-card" class="card glass-card results-active-card" style="display: none;">
+                    <!-- Results Header -->
+                    <div class="results-header">
+                        <div class="diagnosis-summary">
+                            <span class="crop-category" id="res-crop-label">TOMATO</span>
+                            <h1 id="res-disease-label" class="disease-title">Early Blight Infection</h1>
+                            <div class="pathogen-cause">
+                                <strong>Pathogen:</strong> <span id="res-cause-label" class="italic">Fungus (Alternaria solani)</span>
+                            </div>
+                        </div>
+                        <div class="confidence-container">
+                            <div class="radial-progress-wrapper">
+                                <svg class="progress-ring" width="80" height="80">
+                                    <circle class="progress-ring__circle-bg" stroke="#1f293d" stroke-width="6" fill="transparent" r="34" cx="40" cy="40"/>
+                                    <circle id="confidence-circle" class="progress-ring__circle" stroke="url(#gradient-accent)" stroke-width="6" fill="transparent" r="34" cx="40" cy="40" stroke-dasharray="213.6" stroke-dashoffset="213.6"/>
+                                    <defs>
+                                        <linearGradient id="gradient-accent" x1="0%" y1="0%" x2="100%" y2="100%">
+                                            <stop offset="0%" stop-color="#00f5a0" />
+                                            <stop offset="100%" stop-color="#00d9f6" />
+                                        </linearGradient>
+                                    </defs>
+                                </svg>
+                                <div id="confidence-text" class="confidence-val">98.4%</div>
+                            </div>
+                            <span class="confidence-label">Confidence</span>
+                        </div>
+                    </div>
+
+                    <!-- Tabs Menu -->
+                    <div class="tabs-nav">
+                        <button class="tab-btn active" data-tab="tab-overview">Overview & Symptoms</button>
+                        <button class="tab-btn" data-tab="tab-treatment">Treatment & Prevention</button>
+                        <button class="tab-btn" data-tab="tab-probabilities">Model Probabilities</button>
+                    </div>
+
+                    <!-- Tab Contents -->
+                    <div class="tabs-content-container">
+                        <!-- Tab 1: Overview -->
+                        <div id="tab-overview" class="tab-pane active">
+                            <div class="info-section">
+                                <h4><i class="fa-solid fa-circle-info text-cyan"></i> Disease Description</h4>
+                                <p id="res-desc" class="info-text">Brown circular spots on older leaves that enlarge into target patterns.</p>
+                            </div>
+                            <div class="info-section">
+                                <h4><i class="fa-solid fa-triangle-exclamation text-yellow"></i> Symptoms & Visual Clues</h4>
+                                <p id="res-symptoms" class="info-text">Concentric circles showing a bullseye shape, yellow halos surrounding necrotic regions.</p>
+                            </div>
+                        </div>
+
+                        <!-- Tab 2: Treatment & Prevention -->
+                        <div id="tab-treatment" class="tab-pane">
+                            <div class="info-section">
+                                <h4><i class="fa-solid fa-shield-halved text-green"></i> Preventative Measures</h4>
+                                <p id="res-prevention" class="info-text">Crop rotation, clean water sourcing, staking, and wide spacing.</p>
+                            </div>
+                            <div class="info-section">
+                                <h4><i class="fa-solid fa-kit-medical text-emerald"></i> Active Cure / Treatment</h4>
+                                <p id="res-treatment" class="info-text">Apply copper fungicide at regular intervals, strip lower leaf sections.</p>
+                            </div>
+                        </div>
+
+                        <!-- Tab 3: Probabilities -->
+                        <div id="tab-probabilities" class="tab-pane">
+                            <h4><i class="fa-solid fa-chart-simple text-blue"></i> Top Classification Candidates</h4>
+                            <p class="section-desc">Comparison of the five most likely categories evaluated by the neural network.</p>
+                            <div class="chart-list" id="probability-chart-container">
+                                <!-- Dynamic bars inserted here by JS -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Action Bar -->
+                    <div class="results-actions">
+                        <button id="btn-print-report" class="btn btn-tertiary">
+                            <i class="fa-solid fa-download"></i> Save Diagnostic Report
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- Prediction History Timeline -->
+        <section class="history-section">
+            <div class="section-header">
+                <h2><i class="fa-solid fa-clock-rotate-left"></i> Scanned Leaves Archive</h2>
+                <button id="btn-clear-history" class="btn btn-danger btn-sm" style="display: none;">
+                    <i class="fa-solid fa-trash-can"></i> Flush Archive
+                </button>
+            </div>
+            <div id="history-grid" class="history-grid">
+                <!-- History items loaded dynamically -->
+                <div class="history-empty">
+                    <p>No previous inspections logged in this session.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="app-footer-bar">
+            <p>&copy; 2026 AeroLeaf AI. Precision Smart Agriculture & Plant Pathology.</p>
+        </footer>
+    </div>
+
+    <!-- Modal: View Metrics Chart -->
+    <div id="metrics-modal" class="modal-overlay" style="display: none;">
+        <div class="modal-content glass-card">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-chart-line"></i> CNN Validation Metrics</h3>
+                <button id="btn-close-modal" class="btn-modal-close"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-body">
+                <p>Training loss and categorical accuracy trends logged over 10 training epochs.</p>
+                <div class="plot-img-wrapper">
+                    <img id="training-plot-img" src="/static/img/training_plot.png" alt="Training performance graph">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hidden Report Printable Layout -->
+    <div id="printable-report" style="display: none;">
+        <div class="print-container">
+            <div class="print-header">
+                <h1>AeroLeaf AI - Plant Pathology Report</h1>
+                <p class="print-date">Generated on: <span id="print-timestamp">2026-07-04</span></p>
+            </div>
+            <hr>
+            <div class="print-body">
+                <div class="print-row">
+                    <div class="print-col">
+                        <h3>Inspect Target</h3>
+                        <p><strong>Original File:</strong> <span id="print-filename">leaf.jpg</span></p>
+                        <p><strong>Target Crop:</strong> <span id="print-crop">Tomato</span></p>
+                        <p><strong>Condition Status:</strong> <span id="print-condition">Early Blight</span></p>
+                        <p><strong>Neural Margin:</strong> <span id="print-confidence">98.4%</span></p>
+                        <p><strong>Pathogen:</strong> <span id="print-pathogen">Alternaria solani</span></p>
+                    </div>
+                    <div class="print-col print-img-col">
+                        <img id="print-leaf-img" src="" alt="Leaf Target">
+                    </div>
+                </div>
+                <hr>
+                <div class="print-details">
+                    <h3>Diagnostic Description</h3>
+                    <p id="print-desc"></p>
+                    
+                    <h3>Symptoms</h3>
+                    <p id="print-symptoms"></p>
+                    
+                    <h3>Prevention</h3>
+                    <p id="print-prevention"></p>
+                    
+                    <h3>Active Treatment</h3>
+                    <p id="print-treatment"></p>
+                </div>
+            </div>
+            <div class="print-footer">
+                <p>AeroLeaf Intelligent Agriculture Report. This diagnostics statement is powered by machine learning systems.</p>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Link to Javascript controller -->
+    <script src="/static/js/main.js"></script>
+</body>
+</html>
